@@ -1,6 +1,6 @@
 // Garde le jeu dans le téléphone pour qu'il marche sans internet.
 // Change ce nom si tu remplaces une icône ou un autre fichier que index.html.
-const CACHE = 'ile-panda-1';
+const CACHE = 'ile-panda-2';
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'icone-pleine-512.png', 'icone-180.png',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 const POLICES = 'https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap';

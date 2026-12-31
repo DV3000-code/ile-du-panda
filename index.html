@@ -58,6 +58,7 @@ body{-webkit-touch-callout:none;overscroll-behavior:none}
 #stick{left:calc(22px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom))}
 #jump{right:calc(22px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
 #roll{right:calc(34px + env(safe-area-inset-right));bottom:calc(146px + env(safe-area-inset-bottom))}
+#hud{gap:8px}#pause{pointer-events:auto;font-size:22px;padding:8px 16px;border-bottom-width:4px;border-radius:14px}
 #installer{background:#17323f;border-color:#0a1b23}
 #iphone{position:fixed;inset:0;display:grid;place-items:center;background:#17323fb3;padding:20px}
 #iphone div{background:#fff;border-radius:20px;padding:24px;max-width:360px}#iphone h2{font:400 32px/1.1 "Lilita One",Nunito,sans-serif;margin:0 0 8px}#iphone p{margin-bottom:16px}
@@ -66,7 +67,7 @@ body{-webkit-touch-callout:none;overscroll-behavior:none}
 </head>
 <body>
 <canvas id="c" aria-label="Île en 3D où court le panda"></canvas>
-<div id="hud" hidden><div class="tag"><i></i><span id="coins">0/10</span></div><div class="tag" id="dash">E : roulade</div><div class="tag" id="time">60</div></div>
+<div id="hud" hidden><div class="tag"><i></i><span id="coins">0/10</span></div><div class="tag" id="dash">E : roulade</div><button id="pause">Menu</button><div class="tag" id="time">60</div></div>
 <div id="msg" role="status"></div>
 <div id="stick" hidden><div id="knob"></div></div>
 <button id="jump" hidden>Saut</button>
@@ -475,7 +476,7 @@ function reset(){
 }
 function setMode(m){
   mode=m;const g=m==='play';
-  $('menu').hidden=g;$('hud').hidden=m==='menu';$('stick').hidden=$('jump').hidden=$('roll').hidden=!(g&&touch);$('dash').hidden=touch;
+  $('menu').hidden=g;$('hud').hidden=m==='menu';$('stick').hidden=$('jump').hidden=$('roll').hidden=!(g&&touch);$('dash').hidden=touch;$('pause').hidden=!g;
   $('again').hidden=!(m==='end'&&won&&N<LAST);$('result').hidden=!(m==='end'&&won);
   if(g)document.activeElement.blur();else{cards();$('play').focus({preventScroll:true});$('menu').scrollTop=0}
 }
@@ -653,6 +654,7 @@ $('stick').addEventListener('pointerup',dropStick);$('stick').addEventListener('
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();P.want=.14});
 $('roll').addEventListener('pointerdown',e=>{e.preventDefault();wantRoll=.2});
 $('play').addEventListener('click',main);
+$('pause').addEventListener('click',pause);
 $('again').addEventListener('click',()=>start());
 if(touch)$('keys').textContent='Manette à gauche pour courir, boutons à droite pour sauter et rouler, glisse sur l\'écran pour tourner la vue.';
 
