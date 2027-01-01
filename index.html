@@ -30,7 +30,7 @@ button:hover{background:#f37029}
 button:focus-visible{outline:4px solid #17323f;outline-offset:3px}
 #menu{position:fixed;left:0;right:0;bottom:0;max-height:100%;overflow-y:auto;padding:20px max(4vw,16px);background:#fff;display:flex;flex-wrap:wrap;gap:18px 36px;align-items:center}
 #info{flex:1 1 320px;max-width:62ch}
-#map{flex:1.6 1 340px;display:grid;grid-template-columns:repeat(5,minmax(88px,1fr));gap:8px;align-self:stretch;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}
+#map{flex:1.6 1 340px;display:grid;grid-template-columns:repeat(7,minmax(94px,1fr));gap:8px;align-self:stretch;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}
 #go{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 #again{background:#17323f;border-color:#0a1b23}
 .lv{scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 6px 10px;overflow:hidden;background:#e4f2f5;color:#17323f;border:3px solid #e4f2f5;font:600 14px/1.2 Nunito,sans-serif;text-align:center}
@@ -195,10 +195,22 @@ const NIV=[
  pousses:[[4.5,-3.5],{on:3},{on:5},{on:6},{on:8},{on:10},{on:12},{on:14},{on:15},{on:17}]}
 ];
 const LAST=NIV.length-1;
+// épreuves de l'île aux bambous, ajoutées après les îles pour garder les records
+NIV.push({...NIV[0],nom:'La course du renard',epreuve:'course',duree:90,etoiles:[22,28],total:16,unite:'portes',
+ texte:'Passe les portes dorées dans l\'ordre, deux tours, avant le renard ! Roule pour aller plus vite. À chaque victoire, il s\'entraîne et revient plus rapide.',
+ start:[2,-16,-Math.PI/2],arbres:20,pousses:[],
+ portes:[[10,-14],[19,-3],[13,8],[3,3],[2,17],[-11,16],[-18,3],[-9,-8]],
+ plats:()=>[{at:[13,8],r:2.4,h:.9,k:'bois'},{at:[-11,16],r:2.4,h:.9,k:'bois'}]},
+{...NIV[0],nom:'Les bébés pandas',epreuve:'bebes',duree:100,etoiles:[45,65],total:8,unite:'bébés',
+ texte:'Retrouve les 8 bébés pandas : ils te suivent à la queue leu leu. Ramène-les au nid, au milieu. Attention au renard farceur ! Une roulade l\'étourdit.',
+ start:[0,3.5,Math.PI],pousses:[],
+ bebes:[[6,-17],[-9,-8],[-20,-3],[18,-6],{on:0},{on:3},[-5,19],{on:4}]});
+const ORDRE=[0,LAST+1,LAST+2,...NIV.keys()].filter((v,i,a)=>a.indexOf(v)===i); // ordre sur la carte
 let N=0,L=NIV[0],lt=0;
 function ground(x,z){
   const r=Math.hypot(x,z),e=1-smooth(r,edge(L,Math.atan2(z,x))-4,edge(L,Math.atan2(z,x))+4);
   let y=-3+4*e+e*(L.h(x,z)+.25*Math.sin(x*.35)*Math.cos(z*.3)*(L.volcan&&r<6?0:1));
+  if(L.epreuve==='bebes')y=1.45+(y-1.45)*smooth(r,2.8,4.6); // le nid est à plat
   if(L.lac){const t=smooth(Math.hypot(x-L.lac[0],z-L.lac[1]),L.lac[2],L.lac[2]+3);y=1+(y-1)*t}
   return y;
 }
@@ -351,12 +363,12 @@ function load(n){
   // rochers qui roulent
   rocks=(L.couloirs||[]).map((a,i)=>{const g=mesh(new THREE.IcosahedronGeometry(1,1),0x4a3136);return{g,a,ph:i*.37%1,u:0,broken:false,end:edge(L,a)+1}});
   // décor
-  trees=[];const list=[],spots=coins.map(c=>[c.g.position.x,c.g.position.z]);
+  trees=[];const list=[],spots=coins.map(c=>[c.g.position.x,c.g.position.z]),libres=placesLibres();
   const near=(l,x,z,d)=>l.some(([u,v])=>Math.hypot(u-x,v-z)<d);
   const lane=(x,z)=>(L.couloirs||[]).some(a=>{const [u,v]=pol(a,1);return x*u+z*v>0&&Math.abs(x*v-z*u)<2.2});
   for(let n=0;n<700&&trees.length<L.arbres;n++){
     const a=rnd()*6.283,r=(L.haut?3:5)+rnd()*19,x=Math.cos(a)*r,z=Math.sin(a)*r,y=ground(x,z);
-    if(y<.85||near(spots,x,z,3)||near(plats.map(p=>p.a),x,z,L.haut?5:4)||near(trees.map(t=>[t.x,t.z]),x,z,3.4)||near([L.start],x,z,L.haut?3.5:7.5)||onIce(x,z)||lane(x,z)||(L.volcan&&r<10)||(L.haut&&x*.68+z*.73>1.5))continue;
+    if(y<.85||near(libres,x,z,2.6)||near(spots,x,z,3)||near(plats.map(p=>p.a),x,z,L.haut?5:4)||near(trees.map(t=>[t.x,t.z]),x,z,3.4)||near([L.start],x,z,L.haut?3.5:7.5)||onIce(x,z)||lane(x,z)||(L.volcan&&r<10)||(L.haut&&x*.68+z*.73>1.5))continue;
     const s=.8+rnd()*.5,g=new THREE.Group();g.position.set(x,y-.1,z);g.scale.setScalar(s);g.rotation.y=rnd()*6;
     tree(L.deco==='bambou'&&rnd()>.65?'rond':L.deco,g);list.push(g);trees.push({x,z,r:.45*s});
   }
@@ -364,13 +376,13 @@ function load(n){
   const small=[],petals=L.fleurs||(L.volcan?[0xff8a3c]:L.lac?[0xbfe6f7]:[0xffffff,0xff7f9d,0xffd84a]);
   for(let n=0;n<90;n++){
     const a=rnd()*6.283,r=(L.volcan?8:0)+rnd()*(L.volcan?16:24),x=Math.cos(a)*r,z=Math.sin(a)*r,y=ground(x,z);
-    if(y<.8||onIce(x,z)||lane(x,z))continue;
+    if(y<.8||onIce(x,z)||lane(x,z)||(L.epreuve==='bebes'&&r<3))continue;
     const g=new THREE.Group();
     if(n%3)mesh(new THREE.ConeGeometry(.16,.5,4),L.herbe||L.volcan?L.herbe||0x3b2d35:L.lac?0x8fb7a8:0x559c36,x,y+.2,z,g);
     else mesh(new THREE.OctahedronGeometry(.17),petals[n/3%petals.length],x,y+.28,z,g);
     small.push(g);
   }
-  bake(small,false);
+  bake(small,false);monteEpreuve();
   move(0);
 }
 // déplace plateformes, pousses portées et rochers ; emporte le panda s'il est dessus
@@ -403,7 +415,7 @@ function move(dt){
 /* ---------- Panda (regarde vers +z) ---------- */
 const panda=new THREE.Group(),bodyG=new THREE.Group();scene.add(panda);panda.add(bodyG);
 const W=0xf6f3ec,D=0x25262b,B=0xd8342b;
-const ball=(r,c,x,y,z,sx=1,sy=1,sz=1,p=bodyG)=>{const m=mesh(new THREE.SphereGeometry(r,12,9),c,x,y,z,p);m.scale.set(sx,sy,sz);return m};
+const ball=(r,c,x,y,z,sx=1,sy=1,sz=1,p=bodyG)=>{const m=mesh(new THREE.SphereGeometry(r,24,18),c,x,y,z,p);m.scale.set(sx,sy,sz);return m};
 ball(.52,W,0,.86,0,1.05,1.05,.95);
 const head=new THREE.Group();head.position.y=1.68;bodyG.add(head);
 ball(.55,W,0,0,0,1.12,.92,.95,head);
@@ -415,14 +427,137 @@ for(const s of[-1,1]){
   ball(.045,D,s*.21,.08,.535,1,1.1,.6,head);
   ball(.2,D,s*.43,.43,-.04,1,1,.6,head);
 }
-const sc=mesh(new THREE.TorusGeometry(.38,.12,7,16),B,0,1.27,0,bodyG);sc.rotation.x=Math.PI/2;
+const sc=mesh(new THREE.TorusGeometry(.38,.12,14,32),B,0,1.27,0,bodyG);sc.rotation.x=Math.PI/2;
 const flap=new THREE.Group();flap.position.set(.18,1.26,-.4);bodyG.add(flap);
 mesh(new THREE.BoxGeometry(.2,.6,.07),B,0,-.3,0,flap);
 const tail=new THREE.Group();tail.position.set(0,.62,-.34);bodyG.add(tail);
 ball(.15,W,0,.06,-.14,1,1,1,tail);
 const limb=(x,y,c,l)=>{const g=new THREE.Group();g.position.set(x,y,0);bodyG.add(g);
-  mesh(new THREE.CylinderGeometry(.15,.16,l,8),c,0,-l/2,0,g);ball(.18,D,0,-l,.04,1,.8,1.2,g);return g};
+  mesh(new THREE.CylinderGeometry(.15,.16,l,18),c,0,-l/2,0,g);ball(.18,D,0,-l,.04,1,.8,1.2,g);return g};
 const legs=[limb(-.23,.52,D,.38),limb(.23,.52,D,.38)],arms=[limb(-.5,1.12,D,.4),limb(.5,1.12,D,.4)];
+
+/* ---------- Épreuves de l'île aux bambous ---------- */
+// réglages : renard plus rapide à chaque victoire ; renard farceur des bébés pandas
+const TOURS=2, RENARD=6.9, PROGRES=.55, VICTOIRES_MAX=6, FARCEUR=5, FLAIR=10, DEPART=2.4;
+let gains=0;try{gains=clamp(+localStorage.getItem('panda-renard')||0,0,VICTOIRES_MAX)}catch(e){}
+// regroupe un personnage par couleur en gardant ses formes lisses
+const fond=g=>{const o=new THREE.Group(),by=new Map();g.updateMatrixWorld(true);
+  g.traverse(m=>{if(!m.isMesh)return;const q=(m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()).applyMatrix4(m.matrixWorld);if(!by.has(m.material))by.set(m.material,[]);by.get(m.material).push(q)});
+  for(const [mt,l] of by){const b=new THREE.BufferGeometry();for(const k of['position','normal']){const f=new Float32Array(l.reduce((n,q)=>n+q.attributes[k].array.length,0));let d=0;for(const q of l){f.set(q.attributes[k].array,d);d+=q.attributes[k].array.length}b.setAttribute(k,new THREE.BufferAttribute(f,3))}
+    const m=new THREE.Mesh(b,mt);m.castShadow=m.receiveShadow=true;o.add(m)}
+  return o};
+// personnage articulé : le corps, puis jambe, jambe, bras, bras
+const articule=(corps,membres)=>{const o=new THREE.Group(),l=membres.map(m=>{const w=new THREE.Group();w.position.copy(m.position);m.parent.remove(m);m.position.set(0,0,0);w.add(fond(m));return w});o.add(fond(corps),...l);return o};
+const petit=(()=>{const c=bodyG.clone(true);return articule(c,[...legs,...arms].map(m=>c.children[bodyG.children.indexOf(m)]))})();
+const renardG=(()=>{
+  const g=new THREE.Group(),O=0xf28a30,Cr=0xfff4e2,N0=0x40292a,bl=0x2f6fd0,ro=0xf7a08a;
+  const b=(r,c,x,y,z,sx=1,sy=1,sz=1,p=g)=>{const m=mesh(new THREE.SphereGeometry(r,28,20),c,x,y,z,p);m.scale.set(sx,sy,sz);return m};
+  b(.46,O,0,.86,0,1,1.12,.9);b(.35,Cr,0,.84,.15,.88,1.05,.82);
+  const t=new THREE.Group();t.position.y=1.66;g.add(t);
+  b(.52,O,0,0,0,1.14,.94,.95,t);
+  for(const s of[-1,1]){b(.29,Cr,s*.25,-.15,.25,1.08,.85,.95,t);
+    const o=new THREE.Group();o.position.set(s*.33,.4,-.02);o.rotation.z=-s*.28;t.add(o);
+    const cone=(a,z,h,c,y,d)=>{const m=mesh(new THREE.CylinderGeometry(a,z,h,28),c,0,y,d,o);m.scale.z=.55;return m};
+    cone(.13,.25,.3,O,.08,0);cone(.045,.13,.2,N0,.33,0);b(.046,N0,0,.43,0,1,1,.55,o);const i=cone(.03,.15,.3,ro,.12,.085);i.rotation.x=-.12;
+    b(.1,N0,s*.2,.07,.43,.9,1.25,.55,t);b(.035,0xffffff,s*.2+.03,.115,.487,1,1,.6,t);b(.07,ro,s*.4,-.1,.38,1,.65,.5,t)}
+  b(.2,Cr,0,-.13,.47,.95,.72,1.15,t);b(.08,N0,0,-.07,.69,1.25,.9,.85,t);
+  const e=mesh(new THREE.TorusGeometry(.36,.115,14,32),bl,0,1.25,0,g);e.rotation.x=Math.PI/2;const n=b(.13,bl,.2,1.1,.36,.8,1.7,.5);n.rotation.z=.25;
+  const q=new THREE.Group();q.position.set(0,.6,-.34);q.rotation.x=.55;g.add(q);b(.15,O,0,0,-.08,1,1,1.4,q);b(.25,O,0,.05,-.4,1,1,1.5,q);b(.19,Cr,0,.08,-.72,1,1,1.35,q);
+  const mb=(x,y,l,c)=>{const o=new THREE.Group();o.position.set(x,y,0);g.add(o);mesh(new THREE.CylinderGeometry(.13,.14,l,20),O,0,-l/2,0,o);b(.13,O,0,0,0,1,1,1,o);b(.165,N0,0,-l,c,1,.85,1.25,o);return o};
+  return articule(g,[mb(-.21,.52,.38,.05),mb(.21,.52,.38,.05),mb(-.47,1.1,.38,.02),mb(.47,1.1,.38,.02)])})();
+// pas : f = phase, a = ampleur
+const marche=(o,f,a)=>{const w=Math.sin(f)*a,c=o.children;c[1].rotation.x=w;c[2].rotation.x=-w;c[3].rotation.set(-w*.9,0,-.28);c[4].rotation.set(w*.9,0,.28)};
+const orM=new THREE.MeshLambertMaterial({color:0xffc928,emissive:0x8a5a00}),paleM=new THREE.MeshLambertMaterial({color:0xfdf6e0,transparent:true,opacity:.45});
+const fleche=(()=>{const s=new THREE.Shape();[[0,1],[.7,.15],[.27,.15],[.27,-.8],[-.27,-.8],[-.27,.15],[-.7,.15]].forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));
+  const g=new THREE.ExtrudeGeometry(s,{depth:.14,bevelEnabled:false});g.rotateX(Math.PI/2);const m=new THREE.Mesh(g,[new THREE.MeshBasicMaterial({color:0xffc928}),new THREE.MeshBasicMaterial({color:0xad5a0b})]),o=new THREE.Group();o.add(m);o.visible=false;scene.add(o);return o})();
+let E=null; // état de l'épreuve en cours
+const solEn=(x,z)=>{let y=ground(x,z);for(const p of plats)if(Math.hypot(x-p.x,z-p.z)<p.r+.1&&p.top>y)y=p.top;return y};
+// endroits où ne pas planter d'arbres
+function placesLibres(){
+  if(!L.epreuve)return[];
+  if(L.epreuve==='bebes')return[[0,0],[2,2],[-2,-2],...L.bebes.filter(b=>b.on===undefined)];
+  const c=new THREE.CatmullRomCurve3(L.portes.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'catmullrom',.35);return[[-5,-16],[-8,-16],[-10,-17],...c.getSpacedPoints(70).map(p=>[p.x,p.z])]}
+function monteEpreuve(){
+  E=null;if(!L.epreuve)return;
+  const R=renardG.clone();world.add(R);E={R,rx:0,rz:0,ry:0,rf:0,depart:0,file:[],trace:[]};
+  if(L.epreuve==='course'){
+    E.c=new THREE.CatmullRomCurve3(L.portes.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'catmullrom',.35);E.c.arcLengthDivisions=600;E.long=E.c.getLength();
+    const u=(x,z)=>{let m=0,d=1e9;for(let i=0;i<800;i++){const p=E.c.getPointAt(i/800),q=Math.hypot(p.x-x,p.z-z);if(q<d){d=q;m=i/800}}return m};
+    E.u0=u(L.start[0],L.start[1]);E.fin=TOURS+u(...L.portes[L.portes.length-1]); // distance en tours, arrivée à la dernière porte
+    E.tot=E.fin-E.u0-(E.u0>.5?0:1);
+    E.portes=L.portes.map(([x,z],i)=>{const g=new THREE.Group(),y=solEn(x,z),t=new THREE.Mesh(new THREE.TorusGeometry(1.75,.13,8,30),paleM);t.position.y=1.55;t.castShadow=true;g.add(t);
+      for(const s of[-1,1])mesh(new THREE.CylinderGeometry(.1,.12,1.7,7),0x7fb03a,s*1.75,.7,0,g);
+      const v=E.c.getTangentAt(u(x,z));g.position.set(x,y,z);g.rotation.y=Math.atan2(v.x,v.z);world.add(g);
+      const b=new THREE.Mesh(beamG,beamM);b.position.set(x,y+10.5,z);world.add(b);return{x,y,z,t,b}});
+  }else{
+    const nid=new THREE.Group(),y=ground(0,0);
+    mesh(new THREE.CylinderGeometry(2.3,2.3,.1,24),0xd8342b,0,0,0,nid);mesh(new THREE.CylinderGeometry(1.95,1.95,.12,24),0xfff3e0,0,0,0,nid);mesh(new THREE.CylinderGeometry(1.2,1.2,.14,24),0xd8342b,0,0,0,nid);
+    for(let i=0;i<12;i++){const a=i*.5236,q=mesh(new THREE.CylinderGeometry(.13,.13,1.15,7),i%2?0x7fb03a:0x99c24d,Math.cos(a)*2.45,.02,Math.sin(a)*2.45,nid);q.rotation.set(0,-a,0);q.rotateX(Math.PI/2)}
+    nid.position.set(0,y+.12,0);world.add(nid);E.nb=new THREE.Mesh(beamG,orRayon);E.nb.position.set(0,y+8.5,0);E.nb.scale.set(4,1,4);world.add(E.nb);
+    E.bebes=L.bebes.map((s,i)=>{const on=s.on===undefined?null:plats[s.on],[x,z]=on?[on.x,on.z]:s,y=solEn(x,z),g=petit.clone();g.scale.setScalar(.52);world.add(g);
+      const b=new THREE.Mesh(beamG,beamM);b.position.set(x,y+9,z);world.add(b);return{g,b,hx:x,hy:y,hz:z,x,y,z,f:i,e:0,i}});
+  }}
+const orRayon=new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.14,depthWrite:false,side:THREE.DoubleSide,fog:false});
+function resetEpreuve(){
+  fleche.visible=false;if(!E)return;
+  E.depart=L.epreuve==='course'?DEPART:0;E.s=0;E.k=0;E.fuite=0;E.file=[];E.trace=[];E.dernier=9;E.saute=0;
+  if(E.c)majPortes();else{for(const b of E.bebes)relacheBebe(b);E.rx=-13;E.rz=-3}
+  bougeRenard(0)}
+function majPortes(){const n=E.portes.length,fini=E.k>=n*TOURS;E.portes.forEach((p,i)=>{const la=!fini&&i===E.k%n;p.t.material=la?orM:paleM;p.b.visible=la})}
+function relacheBebe(b){b.e=0;b.x=b.hx;b.y=b.hy;b.z=b.hz;b.b.visible=true}
+function disperse(i,t){const l=E.file.splice(i);if(!l.length)return;for(const b of l){burst(b.x,b.y+.5,b.z,0xffffff,4);relacheBebe(b)}say(t);tone(420,160,.3,'triangle',.1)}
+function bougeRenard(dt){
+  const ox=E.rx,oz=E.rz;
+  if(E.c){
+    const v=RENARD+PROGRES*gains;if(mode==='play'&&E.depart<=0)E.s+=v*dt/E.long;
+    const p=E.c.getPointAt(((E.u0+E.s)%1+1)%1),t=E.c.getTangentAt(((E.u0+E.s)%1+1)%1),k=1.3*Math.max(0,1-E.s*12)+.5;E.rx=p.x+t.z*k;E.rz=p.z-t.x*k;E.rf=Math.atan2(t.x,t.z);
+  }else if(E.fuite>0)E.fuite-=dt;
+  else if(dt){
+    let tx,tz,v=FARCEUR*.7;const d=Math.hypot(P.x-E.rx,P.z-E.rz);
+    if(E.file.length&&d<FLAIR&&Math.hypot(P.x,P.z)>4){const q=E.file[E.file.length-1];tx=q.x;tz=q.z;v=FARCEUR}
+    else{const a=Math.atan2(E.rz,E.rx)+.35;tx=Math.cos(a)*14;tz=Math.sin(a)*14}
+    const l=Math.hypot(tx-E.rx,tz-E.rz)||1;E.rx+=(tx-E.rx)/l*v*dt;E.rz+=(tz-E.rz)/l*v*dt;
+    const pousse=(o,r)=>{const dx=E.rx-o.x,dz=E.rz-o.z,q=Math.hypot(dx,dz)||.01;if(q<r){E.rx=o.x+dx/q*r-dz/q*v*dt*.8;E.rz=o.z+dz/q*r+dx/q*v*dt*.8}};
+    for(const o of trees)pousse(o,o.r+.5);for(const p of plats)pousse(p,p.r+.5);pousse({x:0,z:0},4.2);
+    if(Math.hypot(E.rx-ox,E.rz-oz)>.001){const q=Math.atan2(E.rx-ox,E.rz-oz)-E.rf;E.rf+=Math.atan2(Math.sin(q),Math.cos(q))*Math.min(1,10*dt)}
+  }
+  const y=E.c?solEn(E.rx,E.rz):ground(E.rx,E.rz);E.ry=dt?E.ry+(y-E.ry)*(1-Math.exp(-14*dt)):y}
+// une étape ; renvoie vrai si la partie est bloquée (compte à rebours) ou finie
+function stepEpreuve(dt){
+  if(!E)return false;
+  if(E.depart>0){E.depart-=dt;const n=Math.ceil(E.depart/DEPART*3);if(n!==E.dernier){E.dernier=n;say(n>0?''+n:'Partez !');tone(n>0?440:880,n>0?440:880,n>0?.12:.35,'square',.05)}if(E.depart>0)return true}
+  bougeRenard(dt);
+  if(E.c){
+    const n=E.portes.length,p=E.portes[E.k%n];
+    if(Math.hypot(P.x-p.x,P.z-p.z)<2.1&&P.y-p.y>-.6&&P.y-p.y<3.4){
+      E.k++;count=E.k;burst(p.x,p.y+1.6,p.z,0xffd84a,12);tone(700+E.k%n*70,700+E.k%n*70,.1,'triangle',.13);tone(1050+E.k%n*70,1050+E.k%n*70,.2,'triangle',.12,.08);majPortes();
+      if(E.k===n*TOURS){hud();end(true);return true}
+      say(E.k===n*(TOURS-1)?'Dernier tour !':E.k+' / '+n*TOURS);hud()}
+    if(E.s>=E.tot){hud();E.perdu=true;end(false);E.perdu=false;return true}
+  }else{
+    const t=E.trace,q=t[t.length-1];if(!q||Math.hypot(P.x-q.x,P.y-q.y,P.z-q.z)>.25){t.push({x:P.x,y:P.y,z:P.z,f:P.face});if(t.length>90)t.shift()}
+    E.file.forEach((b,i)=>{const h=t[Math.max(0,t.length-1-(i+1)*4)];if(!h)return;const k=1-Math.exp(-16*dt);b.x+=(h.x-b.x)*k;b.y+=(h.y-b.y)*k;b.z+=(h.z-b.z)*k;b.f=h.f});
+    for(const b of E.bebes)if(!b.e&&Math.hypot(P.x-b.x,P.z-b.z)<1.4&&Math.abs(P.y-b.y)<1.5){b.e=1;b.b.visible=false;E.file.push(b);burst(b.x,b.y+.6,b.z,0xff7f9d,8);tone(900,1300,.16,'sine',.13);say(E.file.length>1?E.file.length+' te suivent !':'Il te suit !')}
+    if(E.file.length&&Math.hypot(P.x,P.z)<2.6&&P.y<2.6){
+      for(const b of E.file){b.e=2;const a=b.i*6.283/E.bebes.length;b.x=Math.cos(a)*1.55;b.z=Math.sin(a)*1.55;b.y=ground(0,0)+.18;b.f=a+1.571;b.f=Math.atan2(b.x,b.z);count++}
+      burst(0,2,0,0xffd84a,18);[660,880,1100].forEach((f,i)=>tone(f,f,.16,'triangle',.13,i*.08));E.file=[];hud();
+      if(count===L.total){end(true);return true}say('Au chaud ! '+count+' / '+L.total)}
+    if(E.fuite<=0){const pres=o=>Math.hypot(o.x-E.rx,o.z-E.rz)<1.35&&Math.abs(o.y-E.ry)<1.4;
+      if(roll>0&&Math.hypot(P.x-E.rx,P.z-E.rz)<1.9&&Math.abs(P.y-E.ry)<1.5){E.fuite=6;say('Renard étourdi !');burst(E.rx,E.ry+1.5,E.rz,0xffd84a,14);tone(200,70,.25,'square',.08)}
+      else if(E.file.length){const i=pres(P)?0:E.file.findIndex(pres);if(i>=0){disperse(i,'Le renard les a fait fuir !');E.fuite=2.5}}}
+  }
+  return false}
+function dessineEpreuve(dt){
+  fleche.visible=!!E&&mode==='play';if(!E)return;
+  const cours=mode==='play'&&!(E.depart>0)&&E.fuite<=0,sa=cours?Math.abs(Math.sin(clock*9)):0;
+  marche(E.R,clock*13,cours?.95:0);if(!cours&&E.fuite>0){E.R.children[3].rotation.z=-2.4;E.R.children[4].rotation.z=2.4}
+  E.R.position.set(E.rx,E.ry+sa*.14,E.rz);E.R.rotation.set(0,E.rf+(E.fuite>0?clock*9:0),cours?Math.sin(clock*13)*.05:0);
+  let c=null;
+  if(E.c)c=E.portes[E.k%E.portes.length];
+  else{for(const b of E.bebes){const j=b.e===1?Math.abs(Math.sin(clock*11+b.i))*.16:b.e===2?Math.abs(Math.sin(clock*4+b.i))*.12:Math.abs(Math.sin(clock*3+b.i))*.25;b.g.position.set(b.x,b.y+j,b.z);const va=b.e===1&&Math.hypot(P.vx,P.vz)>1;marche(b.g,clock*15+b.i,va?.9:0);if(!b.e)b.g.children[4].rotation.z=2.5+Math.sin(clock*8+b.i)*.3;else if(b.e===2){b.g.children[3].rotation.z=-2.3;b.g.children[4].rotation.z=2.3}b.g.rotation.y=b.e?b.f:b.f+Math.sin(clock+b.i)*.8}
+    E.nb.visible=E.file.length>0&&Math.hypot(P.x,P.z)>9;const l=E.bebes.filter(b=>!b.e);
+    if(E.file.length>=3||!l.length)c={x:0,z:0};else c=l.reduce((m,b)=>Math.hypot(b.x-P.x,b.z-P.z)<Math.hypot(m.x-P.x,m.z-P.z)?b:m)}
+  if(c){fleche.position.set(P.x,P.y+2.95+Math.sin(clock*6)*.08,P.z);fleche.rotation.y=Math.atan2(c.x-P.x,c.z-P.z)}}
 
 /* ---------- Particules ---------- */
 const bits=Array.from({length:40},()=>{const m=mesh(new THREE.OctahedronGeometry(.14),0xffd84a,0,0,0,scene);m.visible=m.castShadow=false;return{m,v:new THREE.Vector3(),t:0}});
@@ -449,21 +584,23 @@ const keep=()=>{try{localStorage.setItem('panda-records',JSON.stringify(rec))}ca
 const secs=t=>t.toFixed(1).replace('.',',')+' s';
 const nbStars=(i,t)=>!t?0:t<=NIV[i].etoiles[0]?3:t<=NIV[i].etoiles[1]?2:1;
 const starRow=n=>'<span class="st" role="img" aria-label="'+n+' étoile'+(n>1?'s':'')+' sur 3">'+[1,2,3].map(i=>'<svg viewBox="0 0 24 24" class="'+(i<=n?'on':'')+'"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.300-5 7.200-.9z"/></svg>').join('')+'</span>';
-const open=i=>i===0||rec[i-1]>0;
+const open=i=>i===0||i>LAST||rec[i-1]>0;
 const PIC=[
  '<rect width="120" height="64" fill="#2fb5cf"/><ellipse cx="60" cy="52" rx="46" ry="15" fill="#f3d99b"/><ellipse cx="60" cy="48" rx="40" ry="13" fill="#76b944"/><path d="M46 48V14M56 50V8M66 48V18" stroke="#4d8a2c" stroke-width="4"/><path d="M46 16l-12 5M46 22l11 4M56 10l13 4M56 18l-12 5M66 20l12 5" stroke="#2f7a3a" stroke-width="4" stroke-linecap="round"/>',
  '<rect width="120" height="64" fill="#5b9cc4"/><ellipse cx="60" cy="50" rx="46" ry="15" fill="#fff"/><ellipse cx="78" cy="51" rx="18" ry="6" fill="#9fdcf2"/><path d="M42 10l15 22H27zM42 24l18 24H24z" fill="#3d7f78"/><path d="M42 10l8 12H34z" fill="#fff"/>',
  '<rect width="120" height="64" fill="#ff7a3c"/><path d="M12 56L48 14h24l36 42z" fill="#57404a"/><path d="M48 14h24l-5 9-6-3-4 16-5-13z" fill="#ffc04a"/><ellipse cx="60" cy="57" rx="50" ry="6" fill="#43323a"/>',
  '<rect width="120" height="64" fill="#1b2766"/><circle cx="88" cy="13" r="6" fill="#fff3c4"/><ellipse cx="60" cy="56" rx="52" ry="12" fill="#3f8a78"/><path d="M55 30h11l3 24H52z" fill="#f4ecd8"/><path d="M36 34a24 20 0 0 1 48 0z" fill="#ff6fae"/><circle cx="50" cy="26" r="3.500" fill="#fff6e4"/><circle cx="62" cy="21" r="3.500" fill="#fff6e4"/><circle cx="73" cy="28" r="3.500" fill="#fff6e4"/>',
- '<rect width="120" height="64" fill="#86a6ea"/><path d="M40 34h42L66 54H56z" fill="#a9815c"/><ellipse cx="61" cy="34" rx="22" ry="6" fill="#86c95e"/><path d="M76 17h20l-7 10h-6z" fill="#a9815c"/><ellipse cx="86" cy="17" rx="11" ry="3.500" fill="#86c95e"/><path d="M0 64V56q14-10 28 0 14-8 30 0 16-9 32 0 14-8 30 0v8z" fill="#fff"/>'];
+ '<rect width="120" height="64" fill="#86a6ea"/><path d="M40 34h42L66 54H56z" fill="#a9815c"/><ellipse cx="61" cy="34" rx="22" ry="6" fill="#86c95e"/><path d="M76 17h20l-7 10h-6z" fill="#a9815c"/><ellipse cx="86" cy="17" rx="11" ry="3.500" fill="#86c95e"/><path d="M0 64V56q14-10 28 0 14-8 30 0 16-9 32 0 14-8 30 0v8z" fill="#fff"/>',
+ '<rect width="120" height="64" fill="#2fb5cf"/><ellipse cx="60" cy="56" rx="54" ry="15" fill="#76b944"/><circle cx="36" cy="33" r="17" fill="none" stroke="#ffc928" stroke-width="5"/><path d="M70 22l4-13 9 8h8l9-8 3 13c0 14-6 22-16 22S70 36 70 22z" fill="#f08a32"/><path d="M76 33q11-7 21 0-3 11-10.500 11T76 33z" fill="#fff3e0"/><circle cx="80" cy="26" r="2.400" fill="#3a2a2c"/><circle cx="93" cy="26" r="2.400" fill="#3a2a2c"/><circle cx="86.500" cy="35" r="2.600" fill="#3a2a2c"/>',
+ '<rect width="120" height="64" fill="#2fb5cf"/><ellipse cx="60" cy="56" rx="54" ry="14" fill="#76b944"/><ellipse cx="60" cy="54" rx="40" ry="8" fill="#d8342b"/>'+[32,60,88].map((x,i)=>{const y=i===1?33:39;return '<g transform="translate('+x+' '+y+')"><circle cx="-9" cy="-9" r="5" fill="#25262b"/><circle cx="9" cy="-9" r="5" fill="#25262b"/><circle r="12.500" fill="#f6f3ec"/><ellipse cx="-5" cy="-1" rx="3.200" ry="4" fill="#25262b"/><ellipse cx="5" cy="-1" rx="3.200" ry="4" fill="#25262b"/><circle cy="5" r="2" fill="#25262b"/></g>'}).join('')];
 function cards(){
-  $('map').innerHTML=NIV.map((l,i)=>'<button class="lv" id="lv'+i+'" aria-pressed="'+(i===N)+'"'+(open(i)?'':' disabled')+'><svg viewBox="0 0 120 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+PIC[i]+'</svg><b>'+l.nom+'</b>'+
-    (open(i)?starRow(nbStars(i,rec[i]))+'<small>'+(rec[i]?secs(rec[i]):'Pas encore fini')+'</small>':'<small>Finis le niveau '+i+' pour l\'ouvrir</small>')+'</button>').join('');
+  $('map').innerHTML=ORDRE.map(i=>{const l=NIV[i];return '<button class="lv" id="lv'+i+'" aria-pressed="'+(i===N)+'"'+(open(i)?'':' disabled')+'><svg viewBox="0 0 120 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+PIC[i]+'</svg><b>'+l.nom+'</b>'+
+    (open(i)?starRow(nbStars(i,rec[i]))+'<small>'+(rec[i]?secs(rec[i]):'Pas encore fini')+'</small>':'<small>Finis le niveau '+i+' pour l\'ouvrir</small>')+'</button>'}).join('');
   NIV.forEach((l,i)=>$('lv'+i).onclick=()=>{pick(i);$('lv'+i).focus({preventScroll:true})});
   const m=$('map'),b=$('lv'+N);m.scrollLeft=b.offsetLeft-m.offsetLeft-(m.clientWidth-b.offsetWidth)/2;
 }
 function say(t){$('msg').textContent=t;$('msg').style.opacity=1;msgT=1.1}
-function hud(){$('coins').textContent=count+'/10';$('time').textContent=Math.ceil(time);$('time').classList.toggle('low',time<=10)}
+function hud(){$('coins').textContent=count+'/'+(L.total||10);$('time').textContent=Math.ceil(time);$('time').classList.toggle('low',time<=10);$('coins').parentNode.firstChild.hidden=!!L.epreuve}
 function reset(){
   const [x,z,w]=L.start;lt=0;
   Object.assign(P,{x,z,y:ground(x,z),vx:0,vy:0,vz:0,on:true,air:0,want:0,plat:null,safe:[x,z,ground(x,z)]});
@@ -472,7 +609,7 @@ function reset(){
   for(const c of coins){c.got=false;c.g.visible=c.b.visible=true}
   for(const q of rocks){q.broken=false;q.u=0}
   for(const p of plats){p.c=p.sq=0;p.gone=false}
-  for(const k in key)key[k]=false;stick.x=stick.y=0;move(0);
+  for(const k in key)key[k]=false;stick.x=stick.y=0;resetEpreuve();move(0);
 }
 function setMode(m){
   mode=m;const g=m==='play';
@@ -496,10 +633,12 @@ function end(win){
     if(better){rec[N]=t;keep()}
     [523,659,784,1047].forEach((f,i)=>tone(f,f,.25,'triangle',.14,i*.12));
   }else tone(320,90,.7,'triangle',.14);
+  const course=L.epreuve==='course',perdu=E&&E.perdu;if(win&&course){gains=Math.min(VICTOIRES_MAX,gains+1);try{localStorage.setItem('panda-renard',gains)}catch(e){}}
   const n=win?nbStars(N,t):0;
   $('result').innerHTML=starRow(n);
-  $('title').textContent=!win?'Temps écoulé !':first?(N<LAST?'Île terminée !':'Les cinq îles sont à toi !'):better?'Nouveau record !':'Gagné !';
-  $('text').textContent=win?'Les 10 pousses en '+secs(t)+'. '+(n===3?'Trois étoiles, bravo !':'Pour '+(n+1)+' étoiles, passe sous les '+L.etoiles[n===2?0:1]+' secondes.')
+  $('title').textContent=!win?(perdu?'Le renard a gagné !':'Temps écoulé !'):first?(L.epreuve?'Épreuve réussie !':N<LAST?'Île terminée !':'Les cinq îles sont à toi !'):better?'Nouveau record !':'Gagné !';
+  $('text').textContent=win?(course?'Tu bats le renard en ':L.epreuve?'Les 8 bébés au nid en ':'Les 10 pousses en ')+secs(t)+'. '+(course?'La prochaine fois, il courra plus vite. ':'')+(n===3?'Trois étoiles, bravo !':'Pour '+(n+1)+' étoiles, passe sous les '+L.etoiles[n===2?0:1]+' secondes.')
+    :L.epreuve?(perdu?'Tu as passé '+count+' portes sur 16. Roule dans les lignes droites pour le rattraper !':course?'Suis la flèche dorée au-dessus du panda.':count+' bébés au nid sur 8. Ramène-les par petits groupes, loin du renard.')
     :'Tu as ramassé '+count+' pousse'+(count>1?'s':'')+' sur 10. Commence par les plus éloignées ?';
   $('play').textContent=win&&N<LAST?'Niveau suivant':'Rejouer';setMode('end');
 }
@@ -507,6 +646,7 @@ function pause(){if(mode!=='play')return;$('title').textContent='Pause';$('text'
 
 /* ---------- Une étape de simulation ---------- */
 function step(dt){
+  if(stepEpreuve(dt))return;
   move(dt);hurt-=dt;
   let ix=(key.KeyD||key.ArrowRight?1:0)-(key.KeyA||key.ArrowLeft?1:0)+stick.x;
   let iy=(key.KeyW||key.ArrowUp?1:0)-(key.KeyS||key.ArrowDown?1:0)+stick.y;
@@ -558,7 +698,7 @@ function step(dt){
   }
   if(P.y<(L.mort||-.75)||(P.on&&!on&&inCrater(P.x,P.z))){
     burst(P.x,P.y+.4,P.z,L.volcan?0xff8a3c:0xe6fbff,16);tone(420,80,.35,'sawtooth',.06);say((L.plouf||(L.volcan?'Ça brûle ! −':'Plouf ! −'))+PENALITE+' s');
-    time-=PENALITE;[P.x,P.z,P.y]=P.safe;P.y+=1.5;P.vx=P.vy=P.vz=roll=0;P.plat=null;P.on=false;hurt=1;
+    time-=PENALITE;if(E&&E.file.length)disperse(0,'Plouf ! Les bébés ont filé');[P.x,P.z,P.y]=P.safe;if(E)E.trace=[];P.y+=1.5;P.vx=P.vy=P.vz=roll=0;P.plat=null;P.on=false;hurt=1;
   }
   const sp=Math.hypot(P.vx,P.vz);
   if(sp>.5&&roll<=0){const d=Math.atan2(P.vx,P.vz)-P.face;P.face+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-14*dt))}
@@ -604,6 +744,7 @@ function draw(dt,snap){
     for(let i=0;i<NF;i++){let y=flakeP[i*3+1]+L.flocons[1]*dt*(1+i%5*.2);if(y<-22)y+=44;if(y>22)y-=44;flakeP[i*3+1]=y;flakeP[i*3]+=Math.sin(clock+i)*.4*dt}
     flakeG.attributes.position.needsUpdate=true;
   }
+  dessineEpreuve(dt);
   flakes.position.set(P.x,P.y+8,P.z);
   sea.position.y=Math.sin(clock*.9)*.07;
   for(const b of bits)if(b.t>0){b.t-=dt;b.v.y-=18*dt;b.m.position.addScaledVector(b.v,dt);b.m.scale.setScalar(Math.max(.01,b.t/.7));b.m.visible=b.t>0}
@@ -680,7 +821,7 @@ requestAnimationFrame(loop);
   $('ifin').onclick=()=>$('iphone').hidden=true;
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-window.jeu={renderer,P,key,stick,step,draw,start,pick,ground,NIV,get plats(){return plats},get coins(){return coins},get rocks(){return rocks},get trees(){return trees},get etat(){return{mode,roll,cool,time,count,yaw,N,hurt}},set yaw(v){yaw=v},wantRoll(){wantRoll=.2}};
+window.jeu={renderer,P,key,stick,step,draw,start,pick,ground,NIV,get plats(){return plats},get coins(){return coins},get rocks(){return rocks},get trees(){return trees},get E(){return E},get gains(){return gains},set gains(v){gains=v},get etat(){return{mode,roll,cool,time,count,yaw,N,hurt}},set yaw(v){yaw=v},wantRoll(){wantRoll=.2}};
 }
 }
 </script>
